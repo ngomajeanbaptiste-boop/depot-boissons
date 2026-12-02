@@ -400,7 +400,7 @@ param(){const c=D.cfg;return `<section class="card"><h2>Informations du dépôt<
 <h2 style="margin-top:10px">Remises par quantité</h2><p class="mut">Remise accordée par casier dès qu'une vente atteint un nombre de casiers. La règle la plus haute atteinte s'applique.</p>
 <div id="regles">${c.regles.map((r,i)=>`<div class="row2"><label>À partir de (casiers)<input type="number" data-rmin="${i}" value="${r.min}"></label><label>Remise par casier (F)<input type="number" data-rrem="${i}" value="${r.rem}"></label></div>`).join('')}</div>
 <div class="acts"><button class="btn" data-act="addRegle">Ajouter une règle</button><button class="btn pri" data-act="saveCfg">Enregistrer les réglages</button></div></section>
-<section class="card"><h2>Sauvegarde</h2><p>Les données sont gardées dans ce navigateur, sur cet appareil. Exportez une sauvegarde régulièrement et importez-la pour passer sur un autre téléphone, tablette ou ordinateur.</p>
+<section class="card"><h2>Sauvegarde</h2><p class="mut">Version de l'appli : <b>8</b> (2 déc. 2026)</p><p>Les données sont gardées dans ce navigateur, sur cet appareil. Exportez une sauvegarde régulièrement et importez-la pour passer sur un autre téléphone, tablette ou ordinateur.</p>
 ${D.lastBackup?`<p class="mut">Dernière sauvegarde : ${dt(D.lastBackup)}</p>`:''}
 <div class="acts"><button class="btn pri" data-act="exp">Exporter une sauvegarde</button><label class="btn" style="margin:0;display:inline-flex;align-items:center;color:var(--ink)">Importer une sauvegarde<input type="file" id="imp" accept=".json,application/json" style="display:none"></label><button class="btn" data-act="resetOps">Effacer les opérations seulement</button><button class="btn" data-act="reset">Tout effacer</button></div><p class="mut" style="margin-top:8px">« Effacer les opérations seulement » remet à zéro le stock, les ventes, les achats, la caisse, les photos et toute la comptabilité, mais garde les produits et leurs prix, les clients, les fournisseurs et les réglages. « Tout effacer » remet l'appli comme au premier jour.</p><div></div></section>`}
 };
@@ -605,7 +605,7 @@ document.addEventListener('change',e=>{const t=e.target;
 window.addEventListener('hashchange',()=>{const p=location.hash.slice(1);if(p!==page&&PAGES.some(x=>x[0]===p)){page=p;render()}});
 render();
 /* Installation sur l'écran d'accueil + fonctionnement hors ligne */
-if('serviceWorker' in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 let dp=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();dp=e;$('#inst').style.display=''});
 $('#inst').onclick=async()=>{if(!dp)return;dp.prompt();try{await dp.userChoice}catch(e){}dp=null;$('#inst').style.display='none'};
