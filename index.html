@@ -402,7 +402,7 @@ param(){const c=D.cfg;return `<section class="card"><h2>Informations du dépôt<
 <div class="acts"><button class="btn" data-act="addRegle">Ajouter une règle</button><button class="btn pri" data-act="saveCfg">Enregistrer les réglages</button></div></section>
 <section class="card"><h2>Sauvegarde</h2><p>Les données sont gardées dans ce navigateur, sur cet appareil. Exportez une sauvegarde régulièrement et importez-la pour passer sur un autre téléphone, tablette ou ordinateur.</p>
 ${D.lastBackup?`<p class="mut">Dernière sauvegarde : ${dt(D.lastBackup)}</p>`:''}
-<div class="acts"><button class="btn pri" data-act="exp">Exporter une sauvegarde</button><label class="btn" style="margin:0;display:inline-flex;align-items:center;color:var(--ink)">Importer une sauvegarde<input type="file" id="imp" accept=".json,application/json" style="display:none"></label><button class="btn" data-act="reset">Tout effacer</button></div></section>`}
+<div class="acts"><button class="btn pri" data-act="exp">Exporter une sauvegarde</button><label class="btn" style="margin:0;display:inline-flex;align-items:center;color:var(--ink)">Importer une sauvegarde<input type="file" id="imp" accept=".json,application/json" style="display:none"></label><button class="btn" data-act="resetOps">Effacer les opérations seulement</button><button class="btn" data-act="reset">Tout effacer</button></div><p class="mut" style="margin-top:8px">« Effacer les opérations seulement » remet à zéro le stock, les ventes, les achats, la caisse, les photos et toute la comptabilité, mais garde les produits et leurs prix, les clients, les fournisseurs et les réglages. « Tout effacer » remet l'appli comme au premier jour.</p><div></div></section>`}
 };
 
 function sessRes(s){const by={};D.ecr.filter(e=>e.sid===s.id).forEach(e=>e.l.forEach(x=>{if(x.c[0]==='5')by[x.c]=(by[x.c]||0)+x.d-x.cr}));
@@ -569,6 +569,9 @@ csv(){const per=st.per||ymd(new Date()).slice(0,7);const rows=[['Date','Journal'
 addRegle(){readRegles();D.cfg.regles.push({min:0,rem:0});render()},
 saveCfg(){const c=D.cfg;['nom','adresse','tel','nif','rccm','pied'].forEach(k=>c[k]=val('#s_'+k));c.ticket=+val('#s_ticket');c.tva=Math.max(0,num('#s_tva'));c.wa0=val('#s_wa0')==='1';readRegles();c.regles=c.regles.filter(r=>r.min>0);save();render();toast('Réglages enregistrés')},
 async exp(){D.lastBackup=now();save();let ph=[];try{ph=await IDB.all()}catch(e){}download('depot-boissons-'+ymd(new Date())+'.json',JSON.stringify({...D,photos:ph}),'application/json');render()},
+resetOps(){if(!confirm('Effacer toutes les opérations (ventes, achats, caisse, stock, comptabilité) ? Les produits, prix, clients, fournisseurs et réglages sont gardés.')||!confirm('Vraiment ? Exportez une sauvegarde avant si besoin.'))return;
+ const f=fresh();D.produits.forEach(p=>{p.stock=0;p.vides=0;delete p.paDate});Object.assign(D,{ventes:[],achats:[],sessions:[],deps:[],mvts:[],ecr:[],seq:{...f.seq,R:0,AR:0}});
+ IDB.clear().catch(()=>{});cart.lines=[];st.rd=null;save();go('dash');toast('Opérations effacées : tout est à zéro')},
 reset(){if(confirm('Effacer TOUTES les données de cet appareil ?')&&confirm('Vraiment ? Exportez une sauvegarde avant si besoin.')){D=fresh();save();IDB.clear().catch(()=>{});cart.lines=[];go('dash')}}
 };
 function paAt(pid,date){let b=null;for(const a of D.achats)if(a.statut==='Reçue'&&(a.recu||a.date)<=date)for(const l of a.lignes)if(l.pid===pid&&l.q>0&&l.pu>0&&(!b||(a.recu||a.date)>b.d))b={d:a.recu||a.date,pu:l.pu};return b?b.pu:(P(pid)?.pa||0)}
