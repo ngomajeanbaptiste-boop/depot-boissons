@@ -134,6 +134,9 @@ const nextNum=(k,pfx)=>pfx+'-'+String(++D.seq[k]).padStart(5,'0');
 const sess=()=>D.sessions.find(s=>!s.close);
 let tT;function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(tT);tT=setTimeout(()=>t.style.display='none',3200)}
 function openM(h){$('#modal').innerHTML=`<div class="mbg"><div class="mbox">${h}</div></div>`}
+D.seq.R=D.seq.R||0;D.seq.AR=D.seq.AR||0;
+const atNoon=d=>new Date(d+'T12:00:00').toISOString();
+const byDate=(a,b)=>String(a.date).localeCompare(String(b.date));
 function closeM(){$('#modal').innerHTML='';phCtx=null}
 /* ---------- Photos des factures (IndexedDB, compressées) ---------- */
 let pend=[],phCtx=null;
@@ -151,16 +154,16 @@ async function addPhotos(files){for(const f of files){try{const d=await compress
  if(phCtx){render();ACT.photos(phCtx)}else{const e=$('#phs');if(e)e.innerHTML=pendHtml()}}
 
 /* ---------- Comptabilité ---------- */
-function ecr(j,lib,piece,lignes,sid){
+function ecr(j,lib,piece,lignes,sid,date){
  const l=lignes.map(([c,d,cr])=>({c,d:Math.round(d||0),cr:Math.round(cr||0)})).filter(x=>x.d||x.cr);
  if(!l.length)return;
- D.ecr.push({id:uid(),n:nextNum('E','E'),date:now(),j,lib,piece,sid:sid||null,l});
+ D.ecr.push({id:uid(),n:nextNum('E','E'),date:date||now(),j,lib,piece,sid:sid||null,l});
 }
 function contre(piece,lib,sid){D.ecr.filter(e=>e.piece===piece&&!e.annul).forEach(e=>{e.annul=true;ecr(e.j,'Annulation – '+e.lib,piece,e.l.map(x=>[x.c,x.cr,x.d]),sid)})}
 const balC=(c,E=D.ecr)=>sum(E,e=>sum(e.l.filter(x=>x.c===c),x=>x.d-x.cr));
 const stockVal=()=>sum(D.produits,p=>p.stock*p.pa);
 const htOf=x=>{const t=+D.cfg.tva||0;const ht=Math.round(x/(1+t/100));return[ht,x-ht]};
-function mvt(pid,q,motif,ref){D.mvts.push({id:uid(),date:now(),pid,q,motif,ref})}
+function mvt(pid,q,motif,ref,date){D.mvts.push({id:uid(),date:date||now(),pid,q,motif,ref})}
 
 /* ---------- WhatsApp & impression ---------- */
 function waNum(t){let d=String(t||'').replace(/\D/g,'');if(!d)return'';if(d.startsWith('00'))d=d.slice(2);if(!d.startsWith('241')){if(!D.cfg.wa0)d=d.replace(/^0/,'');d='241'+d}return d}
@@ -237,7 +240,7 @@ function showRecu(v){openM(`<h2>Reçu ${esc(v.num)}</h2><div class="prev">${tick
 <div class="acts"><button class="btn pri" data-act="print" data-id="${v.id}">Imprimer</button><button class="btn ok" data-act="waRecu" data-id="${v.id}">Envoyer par WhatsApp</button><button class="btn" data-act="close">Fermer</button></div>`)}
 
 /* ---------- Vues ---------- */
-const PAGES=[['dash','Tableau de bord'],['vente','Vendre'],['ventes','Ventes'],['achats','Achats'],['stock','Stock'],['vides','Consignes'],['caisse','Caisse'],['clients','Clients'],['fourn','Fournisseurs'],['produits','Produits'],['compta','Compta OHADA'],['param','Réglages']];
+const PAGES=[['dash','Tableau de bord'],['vente','Vendre'],['ventes','Ventes'],['achats','Achats'],['stock','Stock'],['vides','Consignes'],['caisse','Caisse'],['clients','Clients'],['fourn','Fournisseurs'],['produits','Produits'],['compta','Compta OHADA'],['reprise','Reprise'],['param','Réglages']];
 const V={
 dash(){const per=st.dp||'jour';const today=new Date();today.setHours(0,0,0,0);
  const start=new Date(today);if(per==='semaine')start.setDate(start.getDate()-6);if(per==='mois')start.setDate(1);if(per==='annee'){start.setMonth(0);start.setDate(1)}
@@ -246,7 +249,7 @@ dash(){const per=st.dp||'jour';const today=new Date();today.setHours(0,0,0,0);
  const vp=ok.filter(v=>inP(v.date,start,end)),vq=ok.filter(v=>inP(v.date,ps,start));
  const ca=sum(vp,v=>v.net),caP=sum(vq,v=>v.net),cs=sum(vp,v=>v.cs),csP=sum(vq,v=>v.cs);
  const marge=sum(vp,v=>v.net-sum(v.lignes,l=>l.q*l.pa)),margeP=sum(vq,v=>v.net-sum(v.lignes,l=>l.q*l.pa));
- const nb=vp.length,panier=nb?ca/nb:0,dep=sum(D.deps.filter(d=>inP(d.date,start,end)),d=>d.m);
+ const nb=vp.length,panier=nb?ca/nb:0,dep=sum(D.deps.filter(d=>inP(d.date,start,end)&&!['104','APP'].includes(d.c)),d=>d.m);
  const dl=(x,y)=>y?`<small class="${x>=y?'good':'bad'}">${x>=y?'↑':'↓'} ${Math.abs(Math.round((x-y)/y*100))} % vs période précédente</small>`:'<small class="mut">pas de comparaison</small>';
  let bk=[];if(per==='annee'){for(let i=11;i>=0;i--){const d=new Date(today.getFullYear(),today.getMonth()-i,1),k=ymd(d).slice(0,7);bk.push({k,lab:d.toLocaleDateString('fr-FR',{month:'short'}),v:sum(ok.filter(v=>ymd(v.date).startsWith(k)),v=>v.net)})}}
  else{const n=per==='mois'?30:14;for(let i=n-1;i>=0;i--){const d=new Date(today);d.setDate(d.getDate()-i);const k=ymd(d);bk.push({k,lab:(n===30&&i%5&&i)?'':String(d.getDate()),v:sum(ok.filter(v=>ymd(v.date)===k),v=>v.net)})}}
@@ -296,7 +299,7 @@ ventes(){const f=st.vf||ymd(new Date());const list=D.ventes.filter(v=>ymd(v.date
 ${list.map(v=>`<tr${v.annul?' style="opacity:.5;text-decoration:line-through"':''}><td>${esc(v.num)}</td><td>${new Date(v.date).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}</td><td>${esc(v.client)}</td><td class="n">${v.cs}</td><td class="n">${N(v.total)}</td><td>${esc(v.mode)}</td><td style="white-space:nowrap"><button class="btn sm" data-act="recu" data-id="${v.id}">Reçu</button>${v.annul?'':` <button class="btn sm" data-act="annulV" data-id="${v.id}">Annuler</button>`}</td></tr>`).join('')||'<tr><td colspan="7">Aucune vente ce jour.</td></tr>'}</table></div>
 <p>Total du jour : <b>${F(sum(list.filter(v=>!v.annul),v=>v.total))}</b></p></section>`},
 
-achats(){const list=[...D.achats].reverse();
+achats(){const list=[...D.achats].sort(byDate).reverse();
  return `<section class="card"><h2>Commandes et achats</h2><div class="acts" style="margin:0 0 12px"><button class="btn pri" data-act="newCmd">Nouvelle commande</button></div>
 <div class="scroll"><table><tr><th>N°</th><th>Date</th><th>Fournisseur</th><th class="n">Casiers</th><th class="n">Montant</th><th>Statut</th><th></th></tr>
 ${list.map(a=>`<tr><td>${esc(a.num)}</td><td>${dOnly(a.date)}</td><td>${esc(FO(a.fid)?.nom||'?')}</td><td class="n">${sum(a.lignes,l=>l.q)}</td><td class="n">${N(a.total||sum(a.lignes,l=>l.q*l.pu))}</td><td>${a.statut}${a.reste?` <span class="bad">(reste ${N(a.reste)})</span>`:''}</td><td><div class="acts" style="margin:0">${a.statut==='Commandée'?`<button class="btn sm ok" data-act="waCmd" data-id="${a.id}">WhatsApp</button><button class="btn sm" data-act="recep" data-id="${a.id}">Réceptionner</button><button class="btn sm" data-act="delCmd" data-id="${a.id}">Supprimer</button>`:''}${a.statut==='Reçue'?`<button class="btn sm${a.nph?'':' pri'}" data-act="photos" data-id="${a.id}">${a.nph?'Facture ('+a.nph+')':'Photo manquante'}</button>`:''}${a.reste?`<button class="btn sm" data-act="payA" data-id="${a.id}">Payer</button>`:''}</div></td></tr>`).join('')||'<tr><td colspan="7">Aucune commande.</td></tr>'}</table></div></section>`},
@@ -306,7 +309,7 @@ stock(){const act=D.produits.filter(p=>p.actif);
 <section class="card"><h2>Stock par produit</h2><div class="scroll"><table><tr><th>Produit</th><th class="n">Pleins</th><th class="n">Bouteilles</th><th class="n">Vides</th><th class="n">Valeur</th><th></th></tr>
 ${act.map(p=>`<tr><td>${esc(p.nom)}</td><td class="n ${p.stock<=p.seuil?'bad':''}">${p.stock} cs</td><td class="n">${N(p.stock*p.bpc)}</td><td class="n">${p.vides}</td><td class="n">${N(p.stock*p.pa)}</td><td><button class="btn sm" data-act="adj" data-id="${p.id}">Ajuster</button></td></tr>`).join('')}</table></div></section>
 <section class="card"><h2>Derniers mouvements</h2><div class="scroll"><table><tr><th>Date</th><th>Produit</th><th class="n">Casiers</th><th>Motif</th><th>Réf.</th></tr>
-${D.mvts.slice(-40).reverse().map(m=>`<tr><td>${dt(m.date)}</td><td>${esc(P(m.pid)?.nom||'?')}</td><td class="n ${m.q<0?'bad':'good'}">${m.q>0?'+':''}${m.q}</td><td>${esc(m.motif)}</td><td>${esc(m.ref||'')}</td></tr>`).join('')||'<tr><td colspan="5">Aucun mouvement.</td></tr>'}</table></div></section>`},
+${[...D.mvts].sort(byDate).slice(-40).reverse().map(m=>`<tr><td>${dt(m.date)}</td><td>${esc(P(m.pid)?.nom||'?')}</td><td class="n ${m.q<0?'bad':'good'}">${m.q>0?'+':''}${m.q}</td><td>${esc(m.motif)}</td><td>${esc(m.ref||'')}</td></tr>`).join('')||'<tr><td colspan="5">Aucun mouvement.</td></tr>'}</table></div></section>`},
 
 vides(){const bal=c=>sum(D.ecr,e=>sum(e.l.filter(x=>x.c===c),x=>x.d-x.cr));
  return `<div class="kpis"><div class="kpi"><small>Consignes encaissées (dues aux clients)</small><b>${F(-bal('4194'))}</b></div><div class="kpi"><small>Consignes versées aux fournisseurs</small><b>${F(bal('4094'))}</b></div></div>
@@ -339,7 +342,7 @@ ${D.produits.map(p=>`<tr${p.actif?'':' style="opacity:.5"'}><td>${esc(p.nom)}<br
 
 compta(){const cur=ymd(new Date()).slice(0,7),per=st.per||cur,tab=st.ct;
  const months=[...new Set([cur,...D.ecr.map(e=>ymd(e.date).slice(0,7))])].sort().reverse();
- const E=D.ecr.filter(e=>per==='tout'||ymd(e.date).startsWith(per));
+ const E=D.ecr.filter(e=>per==='tout'||ymd(e.date).startsWith(per)).sort(byDate);
  const bal={};E.forEach(e=>e.l.forEach(x=>{bal[x.c]=bal[x.c]||{d:0,cr:0};bal[x.c].d+=x.d;bal[x.c].cr+=x.cr}));
  const cs=Object.keys(bal).sort();let body='';
  if(tab==='journal')body=`<div class="scroll"><table><tr><th>Date</th><th>Jnl</th><th>Pièce</th><th>Compte</th><th>Libellé</th><th class="n">Débit</th><th class="n">Crédit</th></tr>${E.slice().reverse().map(e=>e.l.map((x,i)=>`<tr${i?'':' style="border-top:2px solid #bbb"'}><td>${i?'':dOnly(e.date)}</td><td>${i?'':e.j}</td><td>${i?'':esc(e.piece)}</td><td>${x.c}</td><td>${i?'':'<b>'+esc(e.lib)+'</b><br>'}<small class="mut">${esc(CPT[x.c]||'')}</small></td><td class="n">${x.d?N(x.d):''}</td><td class="n">${x.cr?N(x.cr):''}</td></tr>`).join('')).join('')||'<tr><td colspan="7">Aucune écriture.</td></tr>'}</table></div>`;
@@ -373,6 +376,20 @@ compta(){const cur=ymd(new Date()).slice(0,7),per=st.per||cur,tab=st.ct;
  return `<section class="card"><h2>Comptabilité SYSCOHADA</h2><div class="row2"><label>Période<select id="per"><option value="tout"${per==='tout'?' selected':''}>Tout</option>${months.map(m=>`<option value="${m}"${m===per?' selected':''}>${m}</option>`).join('')}</select></label></div>
 <div class="tabs">${[['journal','Journal'],['balance','Balance'],['gl','Grand livre'],['res','Résultat'],['bilan','Bilan']].map(([k,t])=>`<button class="btn sm${k===tab?' cur':''}" data-act="ctab" data-id="${k}">${t}</button>`).join('')}<button class="btn sm" data-act="csv">Exporter le journal (CSV)</button></div>${body}
 <p class="mut">Écritures générées automatiquement. Faites valider les comptes et les états annuels par votre comptable.</p></section>`},
+
+reprise(){const y=new Date().getFullYear(),cm=new Date().getMonth();
+ const R=[...D.ventes.filter(v=>v.reprise).map(v=>({k:'V',t:'Vente',id:v.id,num:v.num,date:v.date,lib:v.client,cs:v.cs,m:v.total})),
+  ...D.achats.filter(a=>a.reprise).map(a=>({k:'A',t:'Achat',id:a.id,num:a.num,date:a.date,lib:(FO(a.fid)?.nom||'')+(a.fact?' · fact. '+a.fact:''),cs:sum(a.lignes,l=>l.q),m:a.total})),
+  ...D.deps.filter(d=>d.reprise).map(d=>({k:'D',t:d.c==='104'?'Retrait':d.c==='APP'?'Apport':'Dépense',id:d.id,num:'',date:d.date,lib:d.lib,cs:'',m:d.m}))].sort(byDate).reverse();
+ const mois=[];for(let m=0;m<=cm;m++){const k=y+'-'+String(m+1).padStart(2,'0');const vs=D.ventes.filter(v=>!v.annul&&ymd(v.date).startsWith(k)),as=D.achats.filter(a=>a.statut==='Reçue'&&ymd(a.date).startsWith(k)),ds=D.deps.filter(d=>ymd(d.date).startsWith(k)&&!['104','APP'].includes(d.c));
+  mois.push(`<tr><td>${new Date(y,m,1).toLocaleDateString('fr-FR',{month:'long'})}</td><td class="n">${as.length}</td><td class="n">${N(sum(as,a=>a.total))}</td><td class="n">${vs.length}</td><td class="n">${N(sum(vs,v=>v.total))}</td><td class="n">${N(sum(vs,v=>v.cs))}</td><td class="n">${N(sum(ds,d=>d.m))}</td></tr>`)}
+ return `<section class="card"><h2>Reprise des données passées</h2>
+<p>Saisissez ici les factures et reçus de janvier à novembre avec leur <b>vraie date</b>. Ils comptent dans le stock, le tableau de bord et la comptabilité, sans ouvrir la caisse.</p>
+<ol style="padding-left:20px;margin:0 0 12px"><li><b>Stock au 1er janvier</b> : les casiers que vous aviez au début de l'année (une seule fois).</li><li><b>Factures d'achat</b>, une par une, avec la photo si vous l'avez.</li><li><b>Reçus de vente</b> : un par reçu, ou un seul par jour avec le total des casiers si vous n'avez qu'un cahier.</li><li><b>Dépenses, retraits et apports</b> : l'argent sorti de la caisse (loyer, transport, argent que vous avez pris) et l'argent que vous y avez mis (par exemple pour payer une facture).</li><li>À la fin, comparez le stock de l'appli avec vos casiers réels dans <b>Stock → Ajuster</b> (motif Inventaire).</li></ol>
+<div class="acts"><button class="btn" data-act="rStock">1. Stock au 1er janvier</button><button class="btn pri" data-act="rAchat">2. Facture d'achat</button><button class="btn pri" data-act="rVente">3. Reçu de vente</button><button class="btn" data-act="rDep">4. Dépense, retrait, apport</button></div></section>
+<section class="card"><h2>Avancement par mois (${y})</h2><div class="scroll"><table><tr><th>Mois</th><th class="n">Achats</th><th class="n">Montant achats</th><th class="n">Ventes</th><th class="n">Montant ventes</th><th class="n">Casiers vendus</th><th class="n">Dépenses</th></tr>${mois.join('')}</table></div></section>
+<section class="card"><h2>Opérations saisies en reprise (${R.length})</h2><div class="scroll"><table><tr><th>Date</th><th>Type</th><th>N°</th><th>Détail</th><th class="n">Casiers</th><th class="n">Montant</th><th></th></tr>
+${R.slice(0,200).map(r=>`<tr><td>${dOnly(r.date)}</td><td>${r.t}</td><td>${esc(r.num)}</td><td>${esc(r.lib)}</td><td class="n">${r.cs}</td><td class="n">${N(r.m)}</td><td><button class="btn sm" data-act="rDel" data-id="${r.k}:${r.id}">Supprimer</button></td></tr>`).join('')||'<tr><td colspan="7">Rien de saisi pour l\'instant.</td></tr>'}</table></div>${R.length>200?'<p class="mut">Seules les 200 plus récentes sont affichées.</p>':''}</section>`},
 
 param(){const c=D.cfg;return `<section class="card"><h2>Informations du dépôt</h2><div class="row2">
 <label>Nom<input id="s_nom" value="${esc(c.nom)}"></label><label>Adresse<input id="s_adresse" value="${esc(c.adresse)}"></label><label>Téléphone<input id="s_tel" value="${esc(c.tel)}" inputmode="tel"></label><label>NIF<input id="s_nif" value="${esc(c.nif)}"></label><label>RCCM<input id="s_rccm" value="${esc(c.rccm)}"></label>
@@ -438,7 +455,7 @@ doRecep(id){const a=D.achats.find(x=>x.id===id);const mode=val('#rm');if(!needCa
  const ph=pend.slice();pend=[];a.nph=ph.length;ph.forEach(d=>IDB.put({id:uid(),aid:a.id,data:d,date:now()}).catch(()=>toast('Photo non enregistrée')));
  let march=0,cons=0;const L=a.lignes.map((l,i)=>{const p=P(l.pid);const q=Math.max(0,+$(`[data-rq="${i}"]`).value||0),pu=+$(`[data-rp="${i}"]`).value||0,ve=$(`[data-rv="${i}"]`);const v=ve?Math.max(0,Math.min(+ve.value||0,p.vides,q)):0;march+=q*pu;cons+=Math.max(0,q-v)*p.cons;return{...l,q,pu,v}});
  const tr=num('#rt'),total=march+cons+tr;
- L.forEach(l=>{const p=P(l.pid);p.stock+=l.q;p.vides=Math.max(0,p.vides-l.v);if(l.pu)p.pa=l.pu;if(l.q)mvt(l.pid,l.q,'Achat',a.num)});
+ L.forEach(l=>{const p=P(l.pid);p.stock+=l.q;p.vides=Math.max(0,p.vides-l.v);if(l.pu){p.pa=l.pu;p.paDate=now()}if(l.q)mvt(l.pid,l.q,'Achat',a.num)});
  Object.assign(a,{lignes:L,statut:'Reçue',recu:now(),fact:val('#rf'),transport:tr,cons,total});
  const fn=FO(a.fid)?.nom||'',[ht,tva]=htOf(march);
  ecr('AC','Achat '+a.num+' – '+fn+(a.fact?' (fact. '+a.fact+')':''),a.num,[['601',ht,0],['4452',tva,0],['6015',tr,0],['4094',cons,0],['401',0,total]]);
@@ -480,6 +497,54 @@ saveP(id){const nom=val('#pn');if(!nom)return toast('Nom obligatoire');let p=P(i
 lot(){openM(`<h2>Prix par casier</h2><div class="scroll"><table><tr><th>Produit</th><th class="n">Achat</th><th class="n">Vente</th><th class="n">Consigne</th></tr>${D.produits.filter(p=>p.actif).map(p=>`<tr><td>${esc(p.nom)}</td><td class="n"><input type="number" data-la="${p.id}" value="${p.pa}" style="width:95px"></td><td class="n"><input type="number" data-lv="${p.id}" value="${p.pv||''}" style="width:95px"></td><td class="n"><input type="number" data-lc="${p.id}" value="${p.cons||''}" style="width:85px"></td></tr>`).join('')}</table></div><div class="acts"><button class="btn pri" data-act="saveLot">Enregistrer les prix</button><button class="btn" data-act="close">Annuler</button></div>`)},
 saveLot(){D.produits.forEach(p=>{const a=$(`[data-la="${p.id}"]`);if(!a)return;p.pa=+a.value||0;p.pv=+$(`[data-lv="${p.id}"]`).value||0;p.cons=+$(`[data-lc="${p.id}"]`).value||0});save();closeM();render();toast('Prix enregistrés')},
 ctab(k){st.ct=k;render()},
+rStock(){const d0=new Date().getFullYear()+'-01-01';openM(`<h2>Stock au 1er janvier</h2><p class="mut">Les casiers présents au début de la période. Ils s'ajoutent au stock et sont enregistrés en comptabilité comme stock de départ.</p>
+<label>Date<input type="date" id="rdt" value="${d0}"></label><div class="scroll"><table><tr><th>Produit</th><th class="n">Prix d'achat/cs</th><th class="n">Pleins</th><th class="n">Vides</th></tr>${D.produits.filter(p=>p.actif).map(p=>`<tr><td>${esc(p.nom)}</td><td class="n"><input type="number" inputmode="numeric" data-xsp="${p.id}" value="${p.pa}" style="width:100px"></td><td class="n"><input type="number" min="0" inputmode="numeric" data-xsq="${p.id}" style="width:75px"></td><td class="n"><input type="number" min="0" inputmode="numeric" data-xsv="${p.id}" style="width:75px"></td></tr>`).join('')}</table></div>
+<div class="acts"><button class="btn pri" data-act="rStockSave">Enregistrer le stock de départ</button><button class="btn" data-act="close">Annuler</button></div>`)},
+rStockSave(){const d=val('#rdt');if(!d)return toast('Date obligatoire');const date=atNoon(d);let m=0,n=0;
+ D.produits.forEach(p=>{const q=Math.round(+($(`[data-xsq="${p.id}"]`)?.value)||0),v=Math.round(+($(`[data-xsv="${p.id}"]`)?.value)||0),pu=+($(`[data-xsp="${p.id}"]`)?.value)||p.pa;
+  if(q>0){p.stock+=q;if(!p.paDate||date>=p.paDate){p.pa=pu;p.paDate=date}mvt(p.id,q,'Stock initial (reprise)','SI',date);m+=q*pu;n++}if(v>0)p.vides+=v});
+ if(!n)return toast('Indiquez au moins un casier');ecr('OD','Stock initial au '+dOnly(date),'SI',[['31',m,0],['104',0,m]],null,date);save();closeM();render();toast('Stock de départ enregistré : '+F(m))},
+rAchat(){pend=[];phCtx=null;openM(`<h2>Facture d'achat passée</h2><div class="row2"><label>Date de la facture<input type="date" id="rdt" value="${st.rd||''}"></label><label>Fournisseur<select id="rf">${D.fournisseurs.map(f=>`<option value="${f.id}">${esc(f.nom)}</option>`).join('')}</select></label><label>N° de facture<input id="rfa"></label></div>
+<div class="scroll"><table><tr><th>Produit</th><th class="n">Prix/cs</th><th class="n">Casiers</th></tr>${D.produits.filter(p=>p.actif).map(p=>`<tr><td>${esc(p.nom)}</td><td class="n"><input type="number" inputmode="numeric" data-xap="${p.id}" value="${p.pa}" style="width:100px"></td><td class="n"><input type="number" min="0" inputmode="numeric" data-xaq="${p.id}" style="width:75px"></td></tr>`).join('')}</table></div>
+<div class="row2" style="margin-top:10px"><label>Frais de transport (F)<input type="number" inputmode="numeric" id="rtr"></label><label>Payée en<select id="rmo">${modeOpts()}<option>Pas encore payée</option></select></label></div>
+<h3 style="margin:10px 0 6px">Photo de la facture</h3>${phBtns()}<div class="thumbs" id="phs"></div>
+<div class="acts"><button class="btn pri" data-act="rAchatSave">Enregistrer la facture</button><button class="btn" data-act="close">Annuler</button></div>`)},
+rAchatSave(){const d=val('#rdt');if(!d)return toast('Date de la facture obligatoire');const date=atNoon(d);
+ const L=D.produits.map(p=>{const q=Math.round(+($(`[data-xaq="${p.id}"]`)?.value)||0);return q>0?{pid:p.id,nom:p.nom,q,pu:+($(`[data-xap="${p.id}"]`)?.value)||0,v:0}:null}).filter(Boolean);
+ if(!L.length)return toast('Indiquez au moins un casier');if(L.some(l=>!(l.pu>0)))return toast('Un prix est manquant');
+ if(!pend.length&&!confirm('Aucune photo de la facture. Enregistrer quand même ?'))return;
+ st.rd=d;const tr=Math.round(num('#rtr')),mode=val('#rmo'),march=sum(L,l=>l.q*l.pu),total=march+tr,fid=val('#rf');
+ const a={id:uid(),num:nextNum('AR','AR'),date,recu:date,fid,lignes:L,statut:'Reçue',fact:val('#rfa'),transport:tr,cons:0,total,reprise:true,reste:0};
+ L.forEach(l=>{const p=P(l.pid);p.stock+=l.q;if(!p.paDate||date>=p.paDate){p.pa=l.pu;p.paDate=date}mvt(l.pid,l.q,'Achat (reprise)',a.num,date)});
+ const fn=FO(fid)?.nom||'',[ht,tva]=htOf(march);
+ ecr('AC','Achat '+a.num+' – '+fn+(a.fact?' (fact. '+a.fact+')':''),a.num,[['601',ht,0],['4452',tva,0],['6015',tr,0],['401',0,total]],null,date);
+ if(mode!=='Pas encore payée')ecr('CA','Règlement '+a.num+' – '+fn,a.num,[['401',total,0],[MODES[mode],0,total]],null,date);else a.reste=total;
+ const ph=pend.slice();pend=[];a.nph=ph.length;ph.forEach(x=>IDB.put({id:uid(),aid:a.id,data:x,date:now()}).catch(()=>toast('Photo non enregistrée')));
+ D.achats.push(a);save();closeM();render();toast(a.num+' enregistrée : '+F(total))},
+rVente(){const c0=st.rc||'c0';openM(`<h2>Reçu de vente passé</h2><p class="mut">Un reçu, ou le total d'une journée si vous n'avez qu'un cahier.</p><div class="row2"><label>Date<input type="date" id="rdt" value="${st.rd||''}"></label><label>Client<select id="rcl">${D.clients.map(x=>`<option value="${x.id}"${x.id===c0?' selected':''}>${esc(x.nom)}</option>`).join('')}</select></label></div>
+<div class="scroll"><table><tr><th>Produit</th><th class="n">Prix/cs</th><th class="n">Casiers</th></tr>${D.produits.filter(p=>p.actif).map(p=>`<tr><td>${esc(p.nom)}</td><td class="n"><input type="number" inputmode="numeric" data-xvp="${p.id}" value="${p.pv||''}" style="width:100px"></td><td class="n"><input type="number" min="0" inputmode="numeric" data-xvq="${p.id}" style="width:75px"></td></tr>`).join('')}</table></div>
+<div class="row2" style="margin-top:10px"><label>Remise accordée (F)<input type="number" inputmode="numeric" id="rrm"></label><label>Payé en<select id="rmo">${modeOpts()}</select></label></div>
+<div class="acts"><button class="btn pri" data-act="rVenteSave">Enregistrer et saisir le suivant</button><button class="btn" data-act="close">Terminer</button></div>`)},
+rVenteSave(){const d=val('#rdt');if(!d)return toast('Date obligatoire');const date=atNoon(d);
+ const L=D.produits.map(p=>{const q=Math.round(+($(`[data-xvq="${p.id}"]`)?.value)||0);return q>0?{pid:p.id,nom:p.nom,q,pu:+($(`[data-xvp="${p.id}"]`)?.value)||0,v:0,pa:paAt(p.id,date)}:null}).filter(Boolean);
+ if(!L.length)return toast('Indiquez au moins un casier');if(L.some(l=>!(l.pu>0)))return toast('Un prix de vente est manquant');
+ st.rd=d;st.rc=val('#rcl');const cl=D.clients.find(x=>x.id===st.rc)||D.clients[0],brut=sum(L,l=>l.q*l.pu),rem=Math.min(brut,Math.round(num('#rrm'))),net=brut-rem,mode=val('#rmo');
+ const v={id:uid(),num:nextNum('R','R'),date,cid:cl.id,client:cl.nom,tel:cl.tel,lignes:L,brut,rem,net,cons:0,total:net,cs:sum(L,l=>l.q),mode,recu:net,sid:null,reprise:true};
+ L.forEach(l=>{P(l.pid).stock-=l.q;mvt(l.pid,-l.q,'Vente (reprise)',v.num,date)});
+ const[ht,tva]=htOf(net);ecr('VT','Vente '+v.num+' – '+v.client,v.num,[[MODES[mode],net,0],['701',0,ht],['4431',0,tva]],null,date);
+ D.ventes.push(v);save();render();const neg=L.filter(l=>P(l.pid).stock<0).map(l=>l.nom);
+ ACT.rVente();toast(neg.length?v.num+' enregistré. Stock négatif : '+neg.join(', ')+' (saisissez les achats manquants)':v.num+' enregistré : '+F(net))},
+rDep(){openM(`<h2>Dépense, retrait ou apport passé</h2><div class="row2"><label>Date<input type="date" id="rdt" value="${st.rd||''}"></label><label>Libellé<input id="rdl" placeholder="Ex. loyer mars"></label><label>Montant (F)<input type="number" inputmode="numeric" id="rdm"></label>
+<label>Nature<select id="rdc"><option value="104">Retrait par l'exploitant (argent pris)</option><option value="APP">Apport de l'exploitant (argent mis)</option>${DEP.map(c=>`<option value="${c}">${c} – ${CPT[c]}</option>`).join('')}</select></label><label>Payé / reçu par<select id="rmo">${modeOpts()}</select></label></div>
+<div class="acts"><button class="btn pri" data-act="rDepSave">Enregistrer et saisir la suivante</button><button class="btn" data-act="close">Terminer</button></div>`)},
+rDepSave(){const d=val('#rdt'),lib=val('#rdl'),m=Math.round(num('#rdm')),c=val('#rdc'),mode=val('#rmo');if(!d||!lib||!(m>0))return toast('Date, libellé et montant obligatoires');
+ st.rd=d;const date=atNoon(d),dp={id:uid(),date,lib,m,c,mode,sid:null,reprise:true};D.deps.push(dp);
+ ecr('CA',(c==='104'?'Retrait exploitant : ':c==='APP'?'Apport exploitant : ':'Dépense : ')+lib,'DR-'+dp.id,c==='APP'?[[MODES[mode],m,0],['104',0,m]]:[[c,m,0],[MODES[mode],0,m]],null,date);save();render();ACT.rDep();toast('Enregistré : '+F(m))},
+async rDel(k){const[t,id]=k.split(':');if(!confirm('Supprimer cette opération ? Le stock et la comptabilité seront corrigés.'))return;
+ if(t==='V'){const v=D.ventes.find(x=>x.id===id);v.lignes.forEach(l=>{const p=P(l.pid);if(p)p.stock+=l.q});D.mvts=D.mvts.filter(m=>m.ref!==v.num);D.ecr=D.ecr.filter(e=>e.piece!==v.num);D.ventes=D.ventes.filter(x=>x.id!==id)}
+ if(t==='A'){const a=D.achats.find(x=>x.id===id);a.lignes.forEach(l=>{const p=P(l.pid);if(p)p.stock-=l.q});D.mvts=D.mvts.filter(m=>m.ref!==a.num);D.ecr=D.ecr.filter(e=>e.piece!==a.num);D.achats=D.achats.filter(x=>x.id!==id);try{(await IDB.byA(id)).forEach(ph=>IDB.del(ph.id))}catch(e){}}
+ if(t==='D'){D.ecr=D.ecr.filter(e=>e.piece!=='DR-'+id);D.deps=D.deps.filter(x=>x.id!==id)}
+ save();render();toast('Opération supprimée')},
 rmPend(_,b){pend.splice(+b.dataset.i,1);$('#phs').innerHTML=pendHtml()},
 async photos(id){const a=D.achats.find(x=>x.id===id);phCtx=id;let L=[];try{L=await IDB.byA(id)}catch(e){}
  if(a.nph!==L.length){a.nph=L.length;save();render()}phCtx=id;
@@ -497,6 +562,7 @@ saveCfg(){const c=D.cfg;['nom','adresse','tel','nif','rccm','pied'].forEach(k=>c
 async exp(){D.lastBackup=now();save();let ph=[];try{ph=await IDB.all()}catch(e){}download('depot-boissons-'+ymd(new Date())+'.json',JSON.stringify({...D,photos:ph}),'application/json');render()},
 reset(){if(confirm('Effacer TOUTES les données de cet appareil ?')&&confirm('Vraiment ? Exportez une sauvegarde avant si besoin.')){D=fresh();save();IDB.clear().catch(()=>{});cart.lines=[];go('dash')}}
 };
+function paAt(pid,date){let b=null;for(const a of D.achats)if(a.statut==='Reçue'&&(a.recu||a.date)<=date)for(const l of a.lignes)if(l.pid===pid&&l.q>0&&l.pu>0&&(!b||(a.recu||a.date)>b.d))b={d:a.recu||a.date,pu:l.pu};return b?b.pu:(P(pid)?.pa||0)}
 function readRegles(){D.cfg.regles=D.cfg.regles.map((r,i)=>({min:+($(`[data-rmin="${i}"]`)?.value)||0,rem:+($(`[data-rrem="${i}"]`)?.value)||0}))}
 function download(name,data,type){const u=URL.createObjectURL(new Blob([data],{type}));const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)}
 function cmdText(a){const f=FO(a.fid)||{},c=D.cfg;const vid=a.lignes.filter(l=>(P(l.pid)?.cons||0)>0&&(P(l.pid)?.vides||0)>0);
