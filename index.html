@@ -30,6 +30,9 @@ header h1{font-size:18px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text
 nav{display:flex;gap:4px;overflow-x:auto;background:var(--acc);padding:6px max(3vw,12px)}
 nav button{flex:none;background:none;border:0;color:#fff;font:inherit;font-size:15px;padding:8px 12px;border-radius:8px;min-height:40px;cursor:pointer}
 nav button.cur{background:#fff;color:var(--acc2);font-weight:600}
+.burger{display:none;flex:none;width:42px;height:42px;align-items:center;justify-content:center;background:rgba(255,255,255,.14);border:0;border-radius:8px;color:#fff;cursor:pointer;padding:0}
+.burger svg{width:24px;height:24px}.burger .x{display:none}.burger.open .bars{display:none}.burger.open .x{display:block}
+@media(max-width:900px){.burger{display:inline-flex}nav{display:none;flex-direction:column;gap:2px;overflow-x:visible;max-height:72vh;overflow-y:auto}nav.open{display:flex}nav button{min-height:44px;font-size:16px;justify-content:flex-start;text-align:left}}
 main{max-width:1240px;margin:0 auto;padding:16px max(3vw,12px) 60px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
 h2{font-size:20px;margin:0 0 12px;line-height:1.2}
@@ -93,7 +96,7 @@ pre.msg{white-space:pre-wrap;background:#f3f2ef;border-radius:8px;padding:10px;f
 </style>
 </head>
 <body>
-<div class="top"><header><h1 id="hname">Dépôt de Boissons</h1><button id="inst" class="btn sm" style="display:none;background:#fff">Installer l'appli</button><span id="sb" class="badge">Caisse fermée</span></header><nav id="nav"></nav></div>
+<div class="top"><header><h1 id="hname">Dépôt de Boissons</h1><button id="inst" class="btn sm" style="display:none;background:#fff">Installer l'appli</button><span id="sb" class="badge">Caisse fermée</span><button id="burger" class="burger" aria-label="Menu" aria-controls="nav" aria-expanded="false"><svg class="bars" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg><svg class="x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header><nav id="nav"></nav></div>
 <main id="app"></main>
 <div id="modal"></div>
 <div id="toast"></div>
@@ -617,10 +620,10 @@ function cmdText(a){const f=FO(a.fid)||{},c=D.cfg;const vid=a.lignes.filter(l=>(
 
 /* ---------- Rendu & événements ---------- */
 let page=(location.hash||'').slice(1);if(!PAGES.some(p=>p[0]===page))page='dash';
-function go(p){page=p;try{history.replaceState(null,'','#'+p)}catch(e){}render();window.scrollTo(0,0)}
+function go(p){page=p;try{history.replaceState(null,'','#'+p)}catch(e){}$('#nav').classList.remove('open');$('#burger').classList.remove('open');$('#burger').setAttribute('aria-expanded','false');render();window.scrollTo(0,0)}
 function render(){
- if(!actif){$('#nav').innerHTML='';$('#sb').style.display='none';$('#hname').textContent='Dépôt de Boissons';$('#app').innerHTML=ecranCode();return}
- $('#sb').style.display='';$('#nav').innerHTML=PAGES.map(([k,t])=>`<button data-go="${k}" class="${k===page?'cur':''}">${t}</button>`).join('');
+ if(!actif){$('#nav').innerHTML='';$('#nav').classList.remove('open');$('#sb').style.display='none';$('#burger').style.display='none';$('#hname').textContent='Dépôt de Boissons';$('#app').innerHTML=ecranCode();return}
+ $('#sb').style.display='';$('#burger').style.display='';$('#nav').innerHTML=PAGES.map(([k,t])=>`<button data-go="${k}" class="${k===page?'cur':''}">${t}</button>`).join('');
  const s=sess();$('#sb').className='badge'+(s?' on':'');$('#sb').textContent=s?'Caisse ouverte':'Caisse fermée';$('#hname').textContent=D.cfg.nom;
  $('#app').innerHTML=V[page]();const cur=$('#nav .cur');if(cur)cur.scrollIntoView({block:'nearest',inline:'nearest'})}
 document.addEventListener('click',e=>{
@@ -640,6 +643,8 @@ document.addEventListener('change',e=>{const t=e.target;
  else if(t.id==='imp'&&t.files[0]&&DEMO){t.value='';toast('Import indisponible dans la démo')}
  else if(t.id==='imp'&&t.files[0]){const r=new FileReader();r.onload=()=>{try{const x=JSON.parse(r.result);if(!x.produits||!x.ecr)throw 0;if(!confirm('Remplacer les données de cet appareil par cette sauvegarde ?'))return;const ph=x.photos||[];delete x.photos;D=x;save();IDB.clear().then(()=>Promise.all(ph.map(o=>IDB.put(o)))).catch(()=>{});go('dash');toast('Sauvegarde importée')}catch(err){toast('Fichier de sauvegarde invalide')}};r.readAsText(t.files[0])}});
 window.addEventListener('hashchange',()=>{const p=location.hash.slice(1);if(p!==page&&PAGES.some(x=>x[0]===p)){page=p;render()}});
+$('#burger').addEventListener('click',e=>{e.stopPropagation();const o=$('#nav').classList.toggle('open');$('#burger').classList.toggle('open',o);$('#burger').setAttribute('aria-expanded',o)});
+document.addEventListener('click',e=>{if($('#nav').classList.contains('open')&&!e.target.closest('#nav')&&!e.target.closest('#burger')){$('#nav').classList.remove('open');$('#burger').classList.remove('open');$('#burger').setAttribute('aria-expanded','false')}});
 if(!actif&&LIC.code)codeOk(LIC.code,LIC.id).then(ok=>{actif=ok;render()});else render();
 /* Installation sur l'écran d'accueil + fonctionnement hors ligne */
 if('serviceWorker' in navigator&&/^https?:/.test(location.protocol))navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});
